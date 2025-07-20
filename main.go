@@ -9,6 +9,7 @@ import (
 
 	"niceify/pkg/clipboard"
 	"niceify/pkg/config"
+	"niceify/pkg/notification"
 	"niceify/pkg/preset"
 	"niceify/pkg/transform"
 )
@@ -81,16 +82,32 @@ func handleTrigger() error {
 	// Try to get the active preset
 	activePreset, err := preset.GetActivePreset()
 	if err != nil {
+		warningText := "No active preset set, set a preset with --set-active-preset or use --add-preset to add a new preset."
 		// If no active preset is set, use the default uppercase transformation
-		fmt.Println("No active preset set, set a preset with --set-active-preset or use --add-preset to add a new preset.")
+		fmt.Println(warningText)
+		// Send a notification
+		notifyErr := notification.Notify("Niceify CLI", warningText)
+		if notifyErr != nil {
+			fmt.Printf("Warning: Failed to send notification: %v\n", notifyErr)
+		}
 		return nil
 	}
 
 	// Use the active preset's content as the transformation type
 	fmt.Printf("Using active preset: %s\n", activePreset.Name)
-	return clipboard.TransformSelectedText(func(text string) (string, error) {
+	err = clipboard.TransformSelectedText(func(text string) (string, error) {
 		return transform.WithOpenAI(text, activePreset.Content)
 	})
+
+	if err == nil {
+		// Send a notification on successful transformation
+		notifyErr := notification.Notify(fmt.Sprintf("Niceify CLI: %s", activePreset.Name), "Text transformation completed successfully!")
+		if notifyErr != nil {
+			fmt.Printf("Warning: Failed to send notification: %v\n", notifyErr)
+		}
+	}
+
+	return err
 }
 
 // handleConfig manages the OpenAI API key configuration
@@ -178,6 +195,7 @@ func handleAddPreset() error {
 		return fmt.Errorf("failed to set active preset: %w", err)
 	}
 	fmt.Printf("Preset '%s' added successfully and set as active.\n", name)
+
 	return nil
 }
 

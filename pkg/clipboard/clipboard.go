@@ -103,6 +103,25 @@ func GetClipboardContent() (string, error) {
 	return out.String(), nil
 }
 
+// GetClipboardBinaryContent gets the current clipboard content as binary data
+func GetClipboardBinaryContent() ([]byte, error) {
+	// Check if wl-clipboard is installed
+	if err := checkWlClipboard(); err != nil {
+		return nil, err
+	}
+
+	// Get the clipboard content using wl-paste
+	cmd := exec.Command("wl-paste", "--no-newline")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get clipboard binary content: %w", err)
+	}
+
+	return out.Bytes(), nil
+}
+
 // SetClipboardContent sets the clipboard content without pasting
 func SetClipboardContent(text string) error {
 	// Check if wl-clipboard is installed
@@ -121,12 +140,67 @@ func SetClipboardContent(text string) error {
 	return nil
 }
 
+// SetClipboardBinaryContent sets the clipboard content with binary data
+func SetClipboardBinaryContent(data []byte) error {
+	// Check if wl-clipboard is installed
+	if err := checkWlClipboard(); err != nil {
+		return err
+	}
+
+	// Copy the binary data to the clipboard
+	cmd := exec.Command("wl-copy")
+	cmd.Stdin = bytes.NewReader(data)
+	err := cmd.Run()
+	if err != nil {
+		return fmt.Errorf("failed to copy binary data to clipboard: %w", err)
+	}
+
+	return nil
+}
+
+// IsClipboardText checks if the clipboard contains text data
+func IsClipboardText() (bool, error) {
+	// Check if wl-clipboard is installed
+	if err := checkWlClipboard(); err != nil {
+		return false, err
+	}
+
+	// Check the MIME type of the clipboard content
+	cmd := exec.Command("wl-paste", "--list-types")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+	if err != nil {
+		return false, fmt.Errorf("failed to get clipboard MIME types: %w", err)
+	}
+
+	// Check if the output contains text MIME types
+	output := out.String()
+	return strings.Contains(output, "text/") || strings.Contains(output, "TEXT"), nil
+}
+
 // TransformSelectedText gets the selected text, transforms it, and replaces it
 func TransformSelectedText(transformFunc func(string) (string, error)) error {
-	// Save the original clipboard content
-	originalClipboardContent, err := GetClipboardContent()
+	// Check if the clipboard contains text
+	isText, err := IsClipboardText()
 	if err != nil {
-		return fmt.Errorf("failed to save original clipboard content: %w", err)
+		return fmt.Errorf("failed to determine clipboard content type: %w", err)
+	}
+
+	var originalTextContent string
+	var originalBinaryContent []byte
+
+	// Save the original clipboard content based on its type
+	if isText {
+		originalTextContent, err = GetClipboardContent()
+		if err != nil {
+			return fmt.Errorf("failed to save original text clipboard content: %w", err)
+		}
+	} else {
+		originalBinaryContent, err = GetClipboardBinaryContent()
+		if err != nil {
+			return fmt.Errorf("failed to save original binary clipboard content: %w", err)
+		}
 	}
 
 	// Get the selected text
@@ -147,6 +221,10 @@ func TransformSelectedText(transformFunc func(string) (string, error)) error {
 		return err
 	}
 
-	// Restore the original clipboard content
-	return SetClipboardContent(originalClipboardContent)
+	// Restore the original clipboard content based on its type
+	if isText {
+		return SetClipboardContent(originalTextContent)
+	} else {
+		return SetClipboardBinaryContent(originalBinaryContent)
+	}
 }

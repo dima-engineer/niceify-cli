@@ -7,6 +7,7 @@ A command-line application for text transformation in Ubuntu with Wayland.
 - Transform selected text (currently supports uppercase transformation)
 - Configure OpenAI API key for future AI-powered transformations
 - Create, read, update, and delete transformation presets
+- System notifications for command execution status
 
 ## Requirements
 

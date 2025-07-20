@@ -2,10 +2,12 @@ package transform
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/option"
 	"niceify/pkg/config"
+	"niceify/pkg/notification"
 )
 
 // WithOpenAI transforms the input text using OpenAI's API
@@ -13,11 +15,21 @@ func WithOpenAI(text string, instruction string) (string, error) {
 	// Get the OpenAI API key
 	apiKey, err := config.GetOpenAIAPIKey()
 	if err != nil {
-		return "", fmt.Errorf("failed to get OpenAI API key: %w", err)
+		warningText := fmt.Sprintf("Failed to get OpenAI API key: %v", err)
+		notifyErr := notification.Notify("Niceify CLI", warningText)
+		if notifyErr != nil {
+			fmt.Printf("Warning: Failed to send notification: %v\n", notifyErr)
+		}
+		return "", errors.New(warningText)
 	}
 
 	if apiKey == "" {
-		return "", fmt.Errorf("OpenAI API key not set, use --config to set it")
+		warningText := "OpenAI API key not set, use --config to set it"
+		notifyErr := notification.Notify("Niceify CLI", warningText)
+		if notifyErr != nil {
+			fmt.Printf("Warning: Failed to send notification: %v\n", notifyErr)
+		}
+		return "", errors.New(warningText)
 	}
 
 	// Create a new OpenAI client
