@@ -1,6 +1,6 @@
 # Niceify CLI
 
-A command-line application for text transformation in Ubuntu with Wayland.
+A command-line application for text transformation in Ubuntu with Wayland and X11 support.
 
 ## Features
 
@@ -12,9 +12,15 @@ A command-line application for text transformation in Ubuntu with Wayland.
 ## Requirements
 
 - Go 1.24 or later
-- Ubuntu with Wayland
+- Ubuntu with Wayland or X11
+
+### For Wayland
 - wl-clipboard (`sudo apt install wl-clipboard`)
 - ydotool (`sudo apt install ydotool`)
+
+### For X11
+- xclip (`sudo apt install xclip`)
+- xdotool (`sudo apt install xdotool`)
 
 ## Installation
 
@@ -34,7 +40,10 @@ A command-line application for text transformation in Ubuntu with Wayland.
    niceify --trigger
    ```
 
-4. Due to Wayland's security restrictions, additional configuration of ydotool is required:
+4. Additional configuration:
+
+   ### For Wayland
+   Due to Wayland's security restrictions, additional configuration of ydotool is required:
    Create a file:
    ```shell
    sudo nano /etc/udev/rules.d/99-ydotool.rules
@@ -53,6 +62,9 @@ A command-line application for text transformation in Ubuntu with Wayland.
    reboot
    ```
    After reboot, you should be able to run ydotool without sudo.
+
+   ### For X11
+   No additional configuration is typically required for X11. The xclip and xdotool utilities should work out of the box after installation.
 
 ## Usage
 
