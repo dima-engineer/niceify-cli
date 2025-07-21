@@ -6,7 +6,7 @@ A command-line application for text transformation in Ubuntu with Wayland and X1
 
 - Transform selected text (currently supports uppercase transformation)
 - Configure OpenAI API key for future AI-powered transformations
-- Create, read, update, and delete transformation presets
+- Create, read, update, and delete transformation instructions
 - System notifications for command execution status
 
 ## Requirements
@@ -36,7 +36,7 @@ A command-line application for text transformation in Ubuntu with Wayland and X1
 
 3. Add a custom hotkey in the system configs that will run the following command:
    ```
-   niceify --trigger
+   niceify trigger
    ```
 
 4. Additional configuration:
@@ -72,43 +72,20 @@ A command-line application for text transformation in Ubuntu with Wayland and X1
 To set up your OpenAI API key for AI-powered transformations:
 
 ```
-niceify --config
+niceify configure
 ```
 
 Follow the prompts to enter your API key.
 
-### Manage Presets
+### Manage Instructions
 
-#### Add a Preset
-
-```
-niceify --add-preset
-```
-
-Follow the prompts to enter the preset name and content.
-
-#### List Presets
+#### Add an instruction
 
 ```
-niceify --list-presets
+niceify instructions add
 ```
 
-#### Set Active Presets
-
-```
-niceify --set-active-preset "preset-name"
-```
-
-#### Edit a Preset
-
-```
-niceify --edit-preset "preset-name"
-```
-
-Follow the prompts to update the preset content.
-
-#### Delete a Preset
-
-```
-niceify --delete-preset "preset-name"
+For more info run
+```shell
+niceify help
 ```
