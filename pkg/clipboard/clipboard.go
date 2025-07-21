@@ -40,63 +40,44 @@ func DetectEnvironment() string {
 	return EnvX11
 }
 
-// GetSelectedText gets the currently selected text using wl-paste or xclip
+// GetSelectedText gets the currently selected text using xclip
 func GetSelectedText() (string, error) {
-	env := DetectEnvironment()
-
-	if env == EnvWayland {
-		// Check if wl-clipboard is installed
-		if err := checkWlClipboard(); err != nil {
-			return "", err
-		}
-
-		// Get the selected text using wl-paste
-		cmd := exec.Command("wl-paste", "--primary")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-		if err != nil {
-			return "", fmt.Errorf("failed to get selected text: %w", err)
-		}
-
-		return out.String(), nil
-	} else {
-		// Check if xclip is installed
-		if err := checkXclip(); err != nil {
-			return "", err
-		}
-
-		// Get the selected text using xclip
-		cmd := exec.Command("xclip", "-o", "-selection", "primary")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-		if err != nil {
-			return "", fmt.Errorf("failed to get selected text: %w", err)
-		}
-
-		return out.String(), nil
+	// Check if xclip is installed
+	if err := checkXclip(); err != nil {
+		return "", err
 	}
+
+	// Get the selected text using xclip
+	cmd := exec.Command("xclip", "-o", "-selection", "primary")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+	if err != nil {
+		return "", fmt.Errorf("failed to get selected text: %w", err)
+	}
+
+	return out.String(), nil
 }
 
 // ReplaceSelectedText replaces the currently selected text with the given text
 func ReplaceSelectedText(text string) error {
+
+	// Check if xclip is installed
+	if err := checkXclip(); err != nil {
+		return err
+	}
+
+	// Copy the text to the clipboard
+	cmd := exec.Command("xclip", "-selection", "clipboard")
+	cmd.Stdin = strings.NewReader(text)
+	err := cmd.Run()
+	if err != nil {
+		return fmt.Errorf("failed to copy text to clipboard: %w", err)
+	}
+
 	env := DetectEnvironment()
 
 	if env == EnvWayland {
-		// Check if wl-clipboard is installed
-		if err := checkWlClipboard(); err != nil {
-			return err
-		}
-
-		// Copy the text to the clipboard
-		cmd := exec.Command("wl-copy")
-		cmd.Stdin = strings.NewReader(text)
-		err := cmd.Run()
-		if err != nil {
-			return fmt.Errorf("failed to copy text to clipboard: %w", err)
-		}
-
 		// Simulate Ctrl+V to paste the text
 		// This is a bit tricky in Wayland, as there's no direct way to simulate key presses
 		// We'll use ydotool for this, which should work in most cases
@@ -110,19 +91,6 @@ func ReplaceSelectedText(text string) error {
 			return fmt.Errorf("failed to simulate paste: %w", err)
 		}
 	} else {
-		// Check if xclip is installed
-		if err := checkXclip(); err != nil {
-			return err
-		}
-
-		// Copy the text to the clipboard
-		cmd := exec.Command("xclip", "-selection", "clipboard")
-		cmd.Stdin = strings.NewReader(text)
-		err := cmd.Run()
-		if err != nil {
-			return fmt.Errorf("failed to copy text to clipboard: %w", err)
-		}
-
 		// Simulate Ctrl+V to paste the text
 		if err := checkXdotool(); err != nil {
 			return err
@@ -132,23 +100,6 @@ func ReplaceSelectedText(text string) error {
 		if err != nil {
 			return fmt.Errorf("failed to simulate paste: %w", err)
 		}
-	}
-
-	return nil
-}
-
-// checkWlClipboard checks if wl-clipboard is installed
-func checkWlClipboard() error {
-	// Check if wl-paste is available
-	_, err := exec.LookPath("wl-paste")
-	if err != nil {
-		return fmt.Errorf("wl-paste not found, please install wl-clipboard: %w", err)
-	}
-
-	// Check if wl-copy is available
-	_, err = exec.LookPath("wl-copy")
-	if err != nil {
-		return fmt.Errorf("wl-copy not found, please install wl-clipboard: %w", err)
 	}
 
 	return nil
@@ -186,112 +137,55 @@ func checkXclip() error {
 
 // GetClipboardContent gets the current clipboard content
 func GetClipboardContent() (string, error) {
-	env := DetectEnvironment()
-
-	if env == EnvWayland {
-		// Check if wl-clipboard is installed
-		if err := checkWlClipboard(); err != nil {
-			return "", err
-		}
-
-		// Get the clipboard content using wl-paste
-		cmd := exec.Command("wl-paste")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-		if err != nil {
-			return "", fmt.Errorf("failed to get clipboard content: %w", err)
-		}
-
-		return out.String(), nil
-	} else {
-		// Check if xclip is installed
-		if err := checkXclip(); err != nil {
-			return "", err
-		}
-
-		// Get the clipboard content using xclip
-		cmd := exec.Command("xclip", "-selection", "clipboard", "-o")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-		if err != nil {
-			return "", fmt.Errorf("failed to get clipboard content: %w", err)
-		}
-
-		return out.String(), nil
+	// Check if xclip is installed
+	if err := checkXclip(); err != nil {
+		return "", err
 	}
+
+	// Get the clipboard content using xclip
+	cmd := exec.Command("xclip", "-selection", "clipboard", "-o")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+	if err != nil {
+		return "", fmt.Errorf("failed to get clipboard content: %w", err)
+	}
+
+	return out.String(), nil
 }
 
 // GetClipboardBinaryContent gets the current clipboard content as binary data
 func GetClipboardBinaryContent() ([]byte, error) {
-	env := DetectEnvironment()
-
-	if env == EnvWayland {
-		// Check if wl-clipboard is installed
-		if err := checkWlClipboard(); err != nil {
-			return nil, err
-		}
-
-		// Get the clipboard content using wl-paste
-		cmd := exec.Command("wl-paste", "--no-newline")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-		if err != nil {
-			return nil, fmt.Errorf("failed to get clipboard binary content: %w", err)
-		}
-
-		return out.Bytes(), nil
-	} else {
-		// Check if xclip is installed
-		if err := checkXclip(); err != nil {
-			return nil, err
-		}
-
-		// Get the clipboard content using xclip
-		cmd := exec.Command("xclip", "-selection", "clipboard", "-o")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-		if err != nil {
-			return nil, fmt.Errorf("failed to get clipboard binary content: %w", err)
-		}
-
-		return out.Bytes(), nil
+	// Check if xclip is installed
+	if err := checkXclip(); err != nil {
+		return nil, err
 	}
+
+	// Get the clipboard content using xclip
+	cmd := exec.Command("xclip", "-selection", "clipboard", "-o")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get clipboard binary content: %w", err)
+	}
+
+	return out.Bytes(), nil
 }
 
 // SetClipboardContent sets the clipboard content without pasting
 func SetClipboardContent(text string) error {
-	env := DetectEnvironment()
+	// Check if xclip is installed
+	if err := checkXclip(); err != nil {
+		return err
+	}
 
-	if env == EnvWayland {
-		// Check if wl-clipboard is installed
-		if err := checkWlClipboard(); err != nil {
-			return err
-		}
-
-		// Copy the text to the clipboard
-		cmd := exec.Command("wl-copy")
-		cmd.Stdin = strings.NewReader(text)
-		err := cmd.Run()
-		if err != nil {
-			return fmt.Errorf("failed to copy text to clipboard: %w", err)
-		}
-	} else {
-		// Check if xclip is installed
-		if err := checkXclip(); err != nil {
-			return err
-		}
-
-		// Copy the text to the clipboard
-		cmd := exec.Command("xclip", "-selection", "clipboard")
-		cmd.Stdin = strings.NewReader(text)
-		err := cmd.Run()
-		if err != nil {
-			return fmt.Errorf("failed to copy text to clipboard: %w", err)
-		}
+	// Copy the text to the clipboard
+	cmd := exec.Command("xclip", "-selection", "clipboard")
+	cmd.Stdin = strings.NewReader(text)
+	err := cmd.Run()
+	if err != nil {
+		return fmt.Errorf("failed to copy text to clipboard: %w", err)
 	}
 
 	return nil
@@ -299,121 +193,62 @@ func SetClipboardContent(text string) error {
 
 // SetClipboardBinaryContent sets the clipboard content with binary data
 func SetClipboardBinaryContent(data []byte) error {
-	env := DetectEnvironment()
+	// Check if xclip is installed
+	if err := checkXclip(); err != nil {
+		return err
+	}
 
-	if env == EnvWayland {
-		// Check if wl-clipboard is installed
-		if err := checkWlClipboard(); err != nil {
-			return err
-		}
-
-		// Copy the binary data to the clipboard
-		cmd := exec.Command("wl-copy")
-		cmd.Stdin = bytes.NewReader(data)
-		err := cmd.Run()
-		if err != nil {
-			return fmt.Errorf("failed to copy binary data to clipboard: %w", err)
-		}
-	} else {
-		// Check if xclip is installed
-		if err := checkXclip(); err != nil {
-			return err
-		}
-
-		// Copy the binary data to the clipboard
-		cmd := exec.Command("xclip", "-selection", "clipboard")
-		cmd.Stdin = bytes.NewReader(data)
-		err := cmd.Run()
-		if err != nil {
-			return fmt.Errorf("failed to copy binary data to clipboard: %w", err)
-		}
+	// Copy the binary data to the clipboard
+	cmd := exec.Command("xclip", "-selection", "clipboard")
+	cmd.Stdin = bytes.NewReader(data)
+	err := cmd.Run()
+	if err != nil {
+		return fmt.Errorf("failed to copy binary data to clipboard: %w", err)
 	}
 
 	return nil
 }
 
 func IsClipboardEmpty() (bool, error) {
-	env := DetectEnvironment()
-	if env == EnvWayland {
-		// Check if wl-clipboard is installed
-		if err := checkWlClipboard(); err != nil {
-			return false, err
-		}
-
-		// Try to get clipboard content
-		cmd := exec.Command("wl-paste", "--list-types")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-
-		// If there's an error or no output, the clipboard is empty
-		if err != nil || strings.TrimSpace(out.String()) == "" {
-			return true, nil
-		}
-		return false, nil
-	} else {
-		// Check if xclip is installed
-		if err := checkXclip(); err != nil {
-			return false, err
-		}
-
-		// Try to get clipboard content
-		cmd := exec.Command("xclip", "-selection", "clipboard", "-o")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-
-		// If there's an error or no output, the clipboard is empty
-		if err != nil || strings.TrimSpace(out.String()) == "" {
-			return true, nil
-		}
-		return false, nil
+	// Check if xclip is installed
+	if err := checkXclip(); err != nil {
+		return false, err
 	}
+
+	// Try to get clipboard content
+	cmd := exec.Command("xclip", "-selection", "clipboard", "-o")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+
+	// If there's an error or no output, the clipboard is empty
+	if err != nil || strings.TrimSpace(out.String()) == "" {
+		return true, nil
+	}
+	return false, nil
 }
 
 // IsClipboardText checks if the clipboard contains text data
 func IsClipboardText() (bool, error) {
-	env := DetectEnvironment()
-
-	if env == EnvWayland {
-		// Check if wl-clipboard is installed
-		if err := checkWlClipboard(); err != nil {
-			return false, err
-		}
-
-		// Check the MIME type of the clipboard content
-		cmd := exec.Command("wl-paste", "--list-types")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-		if err != nil {
-			return false, fmt.Errorf("failed to get clipboard MIME types: %w", err)
-		}
-
-		// Check if the output contains text MIME types
-		output := out.String()
-		return strings.Contains(output, "text/") || strings.Contains(output, "TEXT"), nil
-	} else {
-		// Check if xclip is installed
-		if err := checkXclip(); err != nil {
-			return false, err
-		}
-
-		// For X11, we'll try to get the clipboard content and check if it's valid UTF-8
-		// This is a simplification, but should work for most cases
-		cmd := exec.Command("xclip", "-selection", "clipboard", "-o")
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		err := cmd.Run()
-
-		// If there's an error running xclip, the clipboard might be empty or contain non-text data
-		if err != nil {
-			return false, nil
-		}
-
-		// Check if the content is valid UTF-8
-		return utf8.Valid(out.Bytes()), nil
+	// Check if xclip is installed
+	if err := checkXclip(); err != nil {
+		return false, err
 	}
+
+	// For X11, we'll try to get the clipboard content and check if it's valid UTF-8
+	// This is a simplification, but should work for most cases
+	cmd := exec.Command("xclip", "-selection", "clipboard", "-o")
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	err := cmd.Run()
+
+	// If there's an error running xclip, the clipboard might be empty or contain non-text data
+	if err != nil {
+		return false, nil
+	}
+
+	// Check if the content is valid UTF-8
+	return utf8.Valid(out.Bytes()), nil
 }
 
 // TransformSelectedText gets the selected text, transforms it, and replaces it

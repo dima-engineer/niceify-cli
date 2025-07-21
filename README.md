@@ -13,13 +13,12 @@ A command-line application for text transformation in Ubuntu with Wayland and X1
 
 - Go 1.24 or later
 - Ubuntu with Wayland or X11
+- xclip (`sudo apt install xclip`)
 
 ### For Wayland
-- wl-clipboard (`sudo apt install wl-clipboard`)
 - ydotool (`sudo apt install ydotool`)
 
 ### For X11
-- xclip (`sudo apt install xclip`)
 - xdotool (`sudo apt install xdotool`)
 
 ## Installation
