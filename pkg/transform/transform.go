@@ -49,7 +49,7 @@ Input text:
 		Messages: []openai.ChatCompletionMessageParamUnion{
 			openai.UserMessage(prompt),
 		},
-		Model: openai.ChatModelGPT4oMini,
+		Model: openai.ChatModelGPT4_1Nano,
 	})
 	if err != nil {
 		return "", fmt.Errorf("failed to create chat completion: %w", err)
