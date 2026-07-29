@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -85,7 +86,11 @@ func ReplaceSelectedText(text string) error {
 		if err := checkYdotool(); err != nil {
 			return err
 		}
-		cmd = exec.Command("ydotool", "key", "ctrl+v")
+		// ydotool's "key" command does not understand xdotool-style symbolic
+		// names like "ctrl+v" - it only accepts raw Linux keycodes as
+		// <keycode>:<pressed> pairs, and silently no-ops on anything else.
+		// KEY_LEFTCTRL=29, KEY_V=47 (see /usr/include/linux/input-event-codes.h).
+		cmd = exec.Command("ydotool", "key", "29:1", "47:1", "47:0", "29:0")
 		err = cmd.Run()
 		if err != nil {
 			return fmt.Errorf("failed to simulate paste: %w", err)
@@ -101,6 +106,13 @@ func ReplaceSelectedText(text string) error {
 			return fmt.Errorf("failed to simulate paste: %w", err)
 		}
 	}
+
+	// The keypress above is delivered asynchronously: the paste-target application
+	// still has to request the clipboard contents from its owner (this process) and
+	// receive them before the paste is actually visible. Without this wait, the caller's
+	// clipboard restore step can overwrite the clipboard before that request happens,
+	// silently pasting the old content instead of the new one.
+	time.Sleep(300 * time.Millisecond)
 
 	return nil
 }
