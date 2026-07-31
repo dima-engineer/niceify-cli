@@ -39,7 +39,11 @@ func initConfig() {
 		home, err := os.UserHomeDir()
 		cobra.CheckErr(err)
 
-		viper.AddConfigPath(fmt.Sprintf("%s/.niceify-cli", home))
+		configDir := fmt.Sprintf("%s/.niceify-cli", home)
+		err = os.MkdirAll(configDir, 0o755)
+		cobra.CheckErr(err)
+
+		viper.AddConfigPath(configDir)
 		viper.SetConfigType("json")
 		viper.SetConfigName("config")
 	}

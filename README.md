@@ -1,6 +1,6 @@
 # Niceify CLI
 
-A command-line application for text transformation in Ubuntu with Wayland and X11 support.
+A command-line application for text transformation on Linux (Ubuntu, CachyOS/Arch, etc.) with Wayland and X11 support.
 
 ## Features
 
@@ -12,14 +12,36 @@ A command-line application for text transformation in Ubuntu with Wayland and X1
 ## Requirements
 
 - Go 1.24 or later
-- Ubuntu with Wayland or X11
-- xclip (`sudo apt install xclip`)
+- Linux with Wayland or X11 (tested on Ubuntu and CachyOS/Arch)
 
 ### For Wayland
-- ydotool (`sudo apt install ydotool`)
+- wl-clipboard (`wl-copy`/`wl-paste`)
+
+  `xclip` only understands X11 selections, so it can't see text selected in native Wayland clients.
+  `wl-clipboard` is the Wayland-native equivalent used for all clipboard reads/writes.
+
+  Ubuntu/Debian: `sudo apt install wl-clipboard`
+
+  CachyOS/Arch: `sudo pacman -S wl-clipboard`
+
+- ydotool
+
+  Ubuntu/Debian: `sudo apt install ydotool`
+
+  CachyOS/Arch: `sudo pacman -S ydotool`
 
 ### For X11
-- xdotool (`sudo apt install xdotool`)
+- xclip
+
+  Ubuntu/Debian: `sudo apt install xclip`
+
+  CachyOS/Arch: `sudo pacman -S xclip`
+
+- xdotool
+
+  Ubuntu/Debian: `sudo apt install xdotool`
+
+  CachyOS/Arch: `sudo pacman -S xdotool`
 
 ## Installation
 
@@ -42,7 +64,11 @@ A command-line application for text transformation in Ubuntu with Wayland and X1
 4. Additional configuration:
 
    ### For Wayland
-   Due to Wayland's security restrictions, additional configuration of ydotool is required:
+   Due to Wayland's security restrictions, additional configuration of ydotool is required. Note that Wayland
+   has no concept of synthesizing global keystrokes at all, so ydotool works around this by writing directly to
+   `/dev/uinput`. This works on any compositor (including KWin/Plasma), unlike alternatives such as `wtype`,
+   which only work on wlroots-based compositors (Sway, Hyprland, etc).
+
    Create a file:
    ```shell
    sudo nano /etc/udev/rules.d/99-ydotool.rules
@@ -62,8 +88,25 @@ A command-line application for text transformation in Ubuntu with Wayland and X1
    ```
    After reboot, you should be able to run ydotool without sudo.
 
+   **CachyOS/Arch — additional step:**
+
+   The `ydotool` package on Arch/CachyOS (the ReimuNotMoe rewrite, v1.x) uses a client/server model: the
+   `ydotool` command talks to a `ydotoold` daemon over a Unix socket instead of accessing `/dev/uinput`
+   directly, so on top of the udev rule and group membership above, you also need to enable the daemon as a
+   user service (no sudo):
+   ```shell
+   systemctl --user enable --now ydotool.service
+   ```
+   Without this service running, `ydotool key ...` will fail to connect to its socket.
+
    ### For X11
    No additional configuration is typically required for X11. The xclip and xdotool utilities should work out of the box after installation.
+
+   ### Notifications
+   Niceify sends desktop notifications via D-Bus (`org.freedesktop.Notifications`), so it needs a running
+   notification daemon. Full desktop environments (GNOME, KDE Plasma, etc.) already provide one, so no extra
+   setup is needed. If you're running a minimal window manager (e.g. a bare Hyprland or Sway setup), install a
+   standalone notification daemon such as `mako` (Wayland) or `dunst`.
 
 ## Usage
 

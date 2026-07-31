@@ -4,13 +4,20 @@ import (
 	"fmt"
 	"github.com/spf13/cobra"
 	"niceify/pkg/clipboard"
+	"niceify/pkg/debug"
 	"niceify/pkg/instructions"
 	"niceify/pkg/notification"
 	"niceify/pkg/transform"
+	"os"
+	"path/filepath"
+	"time"
 )
+
+var debugMode bool
 
 func init() {
 	rootCmd.AddCommand(triggerCmd)
+	triggerCmd.Flags().BoolVar(&debugMode, "debug", false, "Wait 3s before running (so you can switch to the target window) and log details to ~/.niceify-cli/debug.log")
 }
 
 var triggerCmd = &cobra.Command{
@@ -20,6 +27,25 @@ var triggerCmd = &cobra.Command{
 }
 
 func handleTrigger(cmd *cobra.Command, args []string) error {
+	if debugMode {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("failed to determine home directory: %w", err)
+		}
+		logPath := filepath.Join(home, ".niceify-cli", "debug.log")
+
+		closeLog, err := debug.Enable(logPath)
+		if err != nil {
+			return err
+		}
+		defer closeLog()
+
+		fmt.Printf("Debug mode enabled, logging to %s\n", logPath)
+		fmt.Println("Switch to the target window and select your text now, transformation runs in 3s...")
+		debug.Logf("debug mode enabled via --debug flag")
+		time.Sleep(3 * time.Second)
+	}
+
 	// Try to get the active instructions
 	activeInstruction, err := instructions.GetActive()
 	if err != nil {
@@ -36,9 +62,21 @@ func handleTrigger(cmd *cobra.Command, args []string) error {
 
 	// Use the active instructions's content as the transformation type
 	fmt.Printf("Using active instructions: %s\n", activeInstruction.Name)
+	debug.Logf("active instruction: %s", activeInstruction.Name)
 	err = clipboard.TransformSelectedText(func(text string) (string, error) {
-		return transform.WithOpenAI(text, activeInstruction.Content)
+		debug.Logf("selected text (%d bytes): %q", len(text), text)
+		transformed, err := transform.WithOpenAI(text, activeInstruction.Content)
+		if err != nil {
+			debug.Logf("transform.WithOpenAI failed: %v", err)
+		} else {
+			debug.Logf("transformed text (%d bytes): %q", len(transformed), transformed)
+		}
+		return transformed, err
 	})
+
+	if err != nil {
+		debug.Logf("TransformSelectedText failed: %v", err)
+	}
 
 	if err == nil {
 		// Send a notification on successful transformation
