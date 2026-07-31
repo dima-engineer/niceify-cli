@@ -65,9 +65,9 @@ func handleTrigger(cmd *cobra.Command, args []string) error {
 	debug.Logf("active instruction: %s", activeInstruction.Name)
 	err = clipboard.TransformSelectedText(func(text string) (string, error) {
 		debug.Logf("selected text (%d bytes): %q", len(text), text)
-		transformed, err := transform.WithOpenAI(text, activeInstruction.Content)
+		transformed, err := transform.Transform(text, activeInstruction.Content)
 		if err != nil {
-			debug.Logf("transform.WithOpenAI failed: %v", err)
+			debug.Logf("transform.Transform failed: %v", err)
 		} else {
 			debug.Logf("transformed text (%d bytes): %q", len(transformed), transformed)
 		}
