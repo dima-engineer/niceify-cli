@@ -49,10 +49,28 @@ Input text:
 		Messages: []openai.ChatCompletionMessageParamUnion{
 			openai.UserMessage(prompt),
 		},
-		Model: openai.ChatModelGPT5Nano,
+		Model: config.GetOpenAIModel(),
 	})
 	if err != nil {
 		return "", fmt.Errorf("failed to create chat completion: %w", err)
 	}
 	return chatCompletion.Choices[0].Message.Content, nil
+}
+
+// ListModels returns the IDs of all models available to the given API key
+func ListModels(apiKey string) ([]string, error) {
+	client := openai.NewClient(
+		option.WithAPIKey(apiKey),
+	)
+
+	page, err := client.Models.List(context.TODO())
+	if err != nil {
+		return nil, fmt.Errorf("failed to list models: %w", err)
+	}
+
+	ids := make([]string, 0, len(page.Data))
+	for _, model := range page.Data {
+		ids = append(ids, model.ID)
+	}
+	return ids, nil
 }
