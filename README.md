@@ -102,6 +102,38 @@ A command-line application for text transformation on Linux (Ubuntu, CachyOS/Arc
    ### For X11
    No additional configuration is typically required for X11. The xclip and xdotool utilities should work out of the box after installation.
 
+   ### Omarchy
+
+   [Omarchy](https://omarchy.org) is Hyprland-based and Arch-based, so it needs `wl-clipboard`, `ydotool`, and
+   the udev rule + `ydotool.service` steps above. On top of that, watch out for this one:
+
+   **The `uinput` kernel module may not be loaded.** `ydotoold` writes synthetic key events through
+   `/dev/uinput`, which is only created with the right permissions once the `uinput` module is actually loaded
+   into the kernel - the udev rule above has nothing to apply to until then. If the module never loads (nothing
+   on a default Omarchy install pulls it in automatically), `/dev/uinput` stays `root:root` regardless of the
+   udev rule, `ydotoold` fails to start (`systemctl --user status ydotool.service` shows
+   `Result: start-limit-hit`), and `niceify trigger` fails with `failed to simulate paste: exit status 2`.
+
+   Check whether it's loaded:
+   ```shell
+   lsmod | grep uinput
+   ```
+   If that prints nothing, load it and make it persist across reboots:
+   ```shell
+   sudo modprobe uinput
+   echo uinput | sudo tee /etc/modules-load.d/uinput.conf
+   ```
+   Then confirm `/dev/uinput` picked up the udev rule (should show `crw-rw---- root input`) and (re)start the
+   daemon:
+   ```shell
+   ls -la /dev/uinput
+   systemctl --user reset-failed ydotool.service
+   systemctl --user restart ydotool.service
+   ```
+
+   `niceify trigger --debug` logs each step to `~/.niceify-cli/debug.log`, which is the fastest way to see
+   exactly where the paste is failing if problems persist.
+
    ### Notifications
    Niceify sends desktop notifications via D-Bus (`org.freedesktop.Notifications`), so it needs a running
    notification daemon. Full desktop environments (GNOME, KDE Plasma, etc.) already provide one, so no extra

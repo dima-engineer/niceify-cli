@@ -127,11 +127,22 @@ func writeSelection(selection string, data []byte) error {
 	return nil
 }
 
-// GetSelectedText gets the currently selected (highlighted) text
+// GetSelectedText gets the currently selected (highlighted) text. It prefers
+// the primary selection (mouse-drag highlight), but falls back to the
+// clipboard when the primary selection is empty - e.g. the user copied text
+// with Ctrl+C instead of just highlighting it, which on Wayland does not
+// populate the primary selection.
 func GetSelectedText() (string, error) {
 	data, err := readSelection(selectionPrimary)
 	if err != nil {
 		return "", fmt.Errorf("failed to get selected text: %w", err)
+	}
+	if len(data) == 0 {
+		debug.Logf("GetSelectedText: primary selection empty, falling back to clipboard")
+		clipData, clipErr := readSelection(selectionClipboard)
+		if clipErr == nil && len(clipData) > 0 {
+			data = clipData
+		}
 	}
 	return string(data), nil
 }
