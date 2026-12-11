@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"niceify/pkg/debug"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -157,6 +158,22 @@ func ReplaceSelectedText(text string) error {
 	env := DetectEnvironment()
 	debug.Logf("ReplaceSelectedText: environment=%s", env)
 
+	if env == EnvWayland && os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "" {
+		// On Hyprland, ask the compositor to deliver Ctrl+V straight to the
+		// focused window. Going through ydotool's separate virtual keyboard
+		// races with the still-held hotkey modifiers (and IME grabs like
+		// fcitx5): Hyprland occasionally drops the synthetic V release, so the
+		// client keeps auto-repeating "v" and treats Ctrl/V as stuck until its
+		// keyboard focus changes. code:55 is the V key position, so this also
+		// works in non-Latin layouts.
+		err := pasteViaHyprland()
+		if err == nil {
+			waitForPasteRequest()
+			return nil
+		}
+		debug.Logf("ReplaceSelectedText: Hyprland paste failed, falling back to ydotool: %v", err)
+	}
+
 	if env == EnvWayland {
 		// Simulate Ctrl+V to paste the text
 		// This is a bit tricky in Wayland, as there's no direct way to simulate key presses
@@ -178,6 +195,9 @@ func ReplaceSelectedText(text string) error {
 		if err != nil {
 			return fmt.Errorf("failed to simulate paste: %w", err)
 		}
+		// Send the releases again in case the compositor dropped them, which
+		// would otherwise leave "v" auto-repeating in the focused window.
+		_ = exec.Command("ydotool", "key", "47:0", "29:0").Run()
 	} else {
 		// Simulate Ctrl+V to paste the text
 		if err := checkXdotool(); err != nil {
@@ -194,14 +214,33 @@ func ReplaceSelectedText(text string) error {
 		}
 	}
 
-	// The keypress above is delivered asynchronously: the paste-target application
-	// still has to request the clipboard contents from its owner (this process) and
-	// receive them before the paste is actually visible. Without this wait, the caller's
-	// clipboard restore step can overwrite the clipboard before that request happens,
-	// silently pasting the old content instead of the new one.
-	time.Sleep(300 * time.Millisecond)
+	waitForPasteRequest()
 
 	return nil
+}
+
+// pasteViaHyprland sends Ctrl+V to the focused window via Hyprland's
+// send_shortcut dispatcher. hyprctl eval exits non-zero if the Lua fails.
+func pasteViaHyprland() error {
+	if _, err := exec.LookPath("hyprctl"); err != nil {
+		return err
+	}
+	cmd := exec.Command("hyprctl", "eval", `hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = "code:55" }))`)
+	out, err := cmd.CombinedOutput()
+	debug.Logf("pasteViaHyprland: ran %v, err=%v, output=%q", cmd.Args, err, string(out))
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// waitForPasteRequest gives the paste target time to fetch the clipboard. The
+// keypress is delivered asynchronously: the application still has to request
+// the clipboard contents from its owner and receive them before the paste is
+// visible. Without this wait, the caller's clipboard restore step can overwrite
+// the clipboard before that request happens, pasting the old content instead.
+func waitForPasteRequest() {
+	time.Sleep(300 * time.Millisecond)
 }
 
 // checkYdotool checks if ydotool is installed
